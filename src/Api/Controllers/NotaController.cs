@@ -781,6 +781,10 @@ public class NotaController : ControllerBase
             });
         }
 
+        var bloqueoCaja = await ValidarReversaCajaFacturaAsync(requestNc.DOCU_ID ?? 0, cancellationToken);
+        if (bloqueoCaja is not null)
+            return Conflict(new { ok = false, mensaje = bloqueoCaja });
+
         var tipoProceso = ParseTipoProceso(requestNc.TIPO_PROCESO);
         if (!tipoProceso.HasValue || tipoProceso.Value < 1 || tipoProceso.Value > 3)
         {
@@ -793,7 +797,7 @@ public class NotaController : ControllerBase
 
         try
         {
-            var respuestaSunat = await EjecutarEnvioNotaCreditoAsync(requestNc, tipoProceso.Value, cancellationToken);
+            var respuestaSunat = await EjecutarEnvioNotaCreditoAsync(requestNc, tipoProceso.Value, cancellationToken, revertirCajaFactura: true);
             var aceptado = string.Equals(
                 ObtenerValorNormalizadoRespuesta(respuestaSunat, "aceptado"),
                 "true",
@@ -809,6 +813,22 @@ public class NotaController : ControllerBase
                     nota_credito = requestNc.NRO_COMPROBANTE,
                     cod_sunat = ObtenerValorNormalizadoRespuesta(respuestaSunat, "cod_sunat"),
                     msj_sunat = ObtenerValorNormalizadoRespuesta(respuestaSunat, "msj_sunat"),
+                    sunat = respuestaSunat
+                });
+            }
+
+            var registro = respuestaSunat.GetType().GetProperty("registro_bd")?.GetValue(respuestaSunat);
+            var registroOk = string.Equals(ObtenerValorNormalizadoRespuesta(respuestaSunat, "registro_bd_ok"), "true", StringComparison.OrdinalIgnoreCase);
+            var estadoOk = registro is not null && string.Equals(ObtenerValorNormalizadoRespuesta(registro, "estado_documento_modificado"), "true", StringComparison.OrdinalIgnoreCase);
+            if (!registroOk || !estadoOk)
+            {
+                return StatusCode((int)HttpStatusCode.Conflict, new
+                {
+                    ok = false,
+                    codigo = "NC_ACEPTADA_REGISTRO_PENDIENTE",
+                    mensaje = "OSE aceptó la nota de crédito, pero no se confirmó la anulación en el sistema. No vuelvas a enviarla; solicita regularización.",
+                    factura = request.NRO_DOCUMENTO_MODIFICA,
+                    nota_credito = requestNc.NRO_COMPROBANTE,
                     sunat = respuestaSunat
                 });
             }
@@ -862,10 +882,11 @@ public class NotaController : ControllerBase
                 ["msj_sunat"] = request.MSJ_SUNAT?.Trim() ?? "Nota de crédito aceptada por SUNAT/OSE.",
                 ["hash_cpe"] = request.HASH_CPE?.Trim() ?? string.Empty
             },
-            cancellationToken);
+            cancellationToken, revertirCajaFactura: true);
 
-        var ok = string.Equals(ObtenerValorNormalizadoRespuesta(registro, "ok"), "true", StringComparison.OrdinalIgnoreCase);
-        return StatusCode(ok ? (int)HttpStatusCode.OK : (int)HttpStatusCode.InternalServerError, registro);
+        var ok = string.Equals(ObtenerValorNormalizadoRespuesta(registro, "ok"), "true", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(ObtenerValorNormalizadoRespuesta(registro, "estado_documento_modificado"), "true", StringComparison.OrdinalIgnoreCase);
+        return ok ? Ok(registro) : Conflict(new { ok = false, codigo = "NC_ACEPTADA_REGISTRO_PENDIENTE", mensaje = "No se confirmó la anulación local. No vuelvas a enviar la nota de crédito; solicita regularización.", registro });
     }
 
     [AllowAnonymous]
@@ -6851,7 +6872,8 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
     private async Task<object> RegistrarNotaCreditoEnBaseDatosAsync(
         EnviarFacturaRequest request,
         Dictionary<string, string>? respuestaLegacy,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool revertirCajaFactura = false)
     {
         var codSunat = ObtenerValorLegacy(respuestaLegacy, "cod_sunat");
         if (!EsCodigoFacturaAceptado(codSunat))
@@ -6878,7 +6900,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
                 ObtenerValorNormalizadoRespuesta(registroDirecto, "ok"),
                 "true",
                 StringComparison.OrdinalIgnoreCase);
-            var estadoActualizado = okRegistroDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken);
+            var estadoActualizado = okRegistroDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken, revertirCajaFactura);
 
             return new
             {
@@ -6916,7 +6938,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
                     ObtenerValorNormalizadoRespuesta(registroDirecto, "ok"),
                     "true",
                     StringComparison.OrdinalIgnoreCase);
-                var estadoActualizado = okRegistroDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken);
+                var estadoActualizado = okRegistroDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken, revertirCajaFactura);
 
                 return new
                 {
@@ -6956,7 +6978,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
                         ObtenerValorNormalizadoRespuesta(registroDirecto, "ok"),
                         "true",
                         StringComparison.OrdinalIgnoreCase);
-                    var estadoActualizado = ok && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken);
+                    var estadoActualizado = ok && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken, revertirCajaFactura);
                     return new
                     {
                         ok,
@@ -7002,7 +7024,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
 
             if (okRegistroDirecto)
             {
-                var estadoActualizado = await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken);
+                var estadoActualizado = await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken, revertirCajaFactura);
                 return new
                 {
                     ok = true,
@@ -7025,7 +7047,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
                 ObtenerValorNormalizadoRespuesta(registroNcDirecto, "ok"),
                 "true",
                 StringComparison.OrdinalIgnoreCase);
-            var estadoActualizadoDirecto = okRegistroNcDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken);
+            var estadoActualizadoDirecto = okRegistroNcDirecto && await MarcarDocumentoModificadoComoAnuladoAsync(request, cancellationToken, revertirCajaFactura);
             return new
             {
                 ok = okRegistroNcDirecto,
@@ -7395,9 +7417,33 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
         }
     }
 
+    private async Task<string?> ValidarReversaCajaFacturaAsync(long docuId, CancellationToken cancellationToken)
+    {
+        var connectionString = _configuration.GetConnectionString("DefaultConnection");
+        await using var con = new SqlConnection(connectionString);
+        await using var cmd = new SqlCommand("""
+            IF OBJECT_ID(N'dbo.uspRevertirCajaFacturaWEB', N'P') IS NULL
+            BEGIN SELECT 'FALTA_PROCEDIMIENTO'; RETURN; END;
+            IF EXISTS (SELECT 1 FROM DocumentoVenta d JOIN NotaPedido n ON n.NotaId = d.NotaId
+                       WHERE d.DocuId = @DocuId AND d.TipoCodigo = '01') SELECT 'OK';
+            ELSE SELECT 'SIN_FACTURA';
+            """, con);
+        cmd.Parameters.AddWithValue("@DocuId", docuId);
+        await con.OpenAsync(cancellationToken);
+        var resultado = (await cmd.ExecuteScalarAsync(cancellationToken))?.ToString();
+        return resultado switch
+        {
+            "FALTA_PROCEDIMIENTO" => "Falta instalar la versión actualizada del procedimiento web de caja. No se envió la nota de crédito.",
+            "SIN_FACTURA" => "No se encontró la factura y su nota para validar la caja. No se envió la nota de crédito.",
+            "OK" => null,
+            _ => "No se pudo validar la reversa de caja. No se envió la nota de crédito."
+        };
+    }
+
     private async Task<bool> MarcarDocumentoModificadoComoAnuladoAsync(
         EnviarFacturaRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool revertirCajaFactura)
     {
         if (!string.Equals((request.COD_TIPO_MOTIVO ?? string.Empty).Trim(), "01", StringComparison.Ordinal))
         {
@@ -7418,20 +7464,23 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
         }
 
         const string sql = """
+            SET XACT_ABORT ON;
+            BEGIN TRY
+            BEGIN TRANSACTION;
             DECLARE @DocuIdAfectado BIGINT;
 
             SELECT TOP (1)
                 @DocuIdAfectado = d.DocuId
             FROM DocumentoVenta d
             WHERE d.TipoCodigo IN ('01', '03')
+              AND (@CompaniaId <= 0 OR d.CompaniaId = @CompaniaId)
               AND (
-                    (@SerieRef <> '' AND @NumeroRef <> '' AND LTRIM(RTRIM(d.DocuSerie)) = @SerieRef AND LTRIM(RTRIM(d.DocuNumero)) = @NumeroRef)
-                    OR ((@SerieRef = '' OR @NumeroRef = '') AND @DocuId > 0 AND d.DocuId = @DocuId)
+                    (@DocuId > 0 AND d.DocuId = @DocuId)
+                    OR (@SerieRef <> '' AND @NumeroRef <> '' AND LTRIM(RTRIM(d.DocuSerie)) = @SerieRef AND LTRIM(RTRIM(d.DocuNumero)) = @NumeroRef)
                   )
             ORDER BY CASE
-                        WHEN @SerieRef <> '' AND @NumeroRef <> '' AND LTRIM(RTRIM(d.DocuSerie)) = @SerieRef AND LTRIM(RTRIM(d.DocuNumero)) = @NumeroRef THEN 0
-                        WHEN @DocuId > 0 AND d.DocuId = @DocuId THEN 1
-                        ELSE 2
+                        WHEN @DocuId > 0 AND d.DocuId = @DocuId THEN 0
+                        ELSE 1
                      END,
                      d.DocuId DESC;
 
@@ -7453,9 +7502,19 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
                 INNER JOIN DocumentoVenta d ON d.NotaId = n.NotaId
                 WHERE d.DocuId = @DocuIdAfectado
                   AND ISNULL(LTRIM(RTRIM(n.NotaEstado)), '') <> 'ANULADO';
+
+                IF @RevertirCaja = 1 AND EXISTS (SELECT 1 FROM DocumentoVenta WHERE DocuId = @DocuIdAfectado AND TipoCodigo = '01')
+                    EXEC dbo.uspRevertirCajaFacturaWEB @DocuIdAfectado, @UsuarioId;
             END
 
+            COMMIT TRANSACTION;
             SELECT ISNULL(@DocuIdAfectado, 0);
+            END TRY
+            BEGIN CATCH
+                IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                DECLARE @Error nvarchar(4000) = ERROR_MESSAGE();
+                RAISERROR(@Error, 16, 1);
+            END CATCH;
             """;
 
         try
@@ -7463,8 +7522,11 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
             await using var con = new SqlConnection(connectionString);
             await using var cmd = new SqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@DocuId", request.DOCU_ID ?? 0L);
+            cmd.Parameters.AddWithValue("@CompaniaId", request.COMPANIA_ID ?? 0);
             cmd.Parameters.AddWithValue("@SerieRef", serieRef);
             cmd.Parameters.AddWithValue("@NumeroRef", numeroRef);
+            cmd.Parameters.AddWithValue("@UsuarioId", int.TryParse(User.FindFirstValue("userId"), out var usuarioId) ? usuarioId : 0);
+            cmd.Parameters.Add("@RevertirCaja", SqlDbType.Bit).Value = revertirCajaFactura;
 
             await con.OpenAsync(cancellationToken);
             var value = await cmd.ExecuteScalarAsync(cancellationToken);
@@ -7485,7 +7547,8 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
    private async Task<object> EjecutarEnvioNotaCreditoAsync(
     EnviarFacturaRequest requestNotaCredito,
     int tipoProceso,
-    CancellationToken cancellationToken)
+    CancellationToken cancellationToken,
+    bool revertirCajaFactura = false)
 {
         var rutaPfxNormalizada = ResolverRutaPfx(requestNotaCredito.RUTA_PFX ?? string.Empty);
         var errorCertificado = CrearRespuestaCertificadoInvalidoSiCorresponde(requestNotaCredito.RUTA_PFX, rutaPfxNormalizada);
@@ -7505,7 +7568,7 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
         object? registroBd;
         if (aceptadoSunat)
         {
-            registroBd = await RegistrarNotaCreditoEnBaseDatosAsync(requestNotaCredito, respuestaLegacy, cancellationToken);
+            registroBd = await RegistrarNotaCreditoEnBaseDatosAsync(requestNotaCredito, respuestaLegacy, cancellationToken, revertirCajaFactura);
         }
         else if (string.Equals(flgRta, "1", StringComparison.Ordinal))
         {

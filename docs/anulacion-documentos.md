@@ -32,3 +32,11 @@ La comprobación mínima se ejecuta con `dotnet run --project scripts/verificar-
 ## Configuración
 
 Ejecutar [20260922_configurar_anulacion_indicador.sql](../scripts/sql/20260922_configurar_anulacion_indicador.sql) para crear los indicadores de cada compañía. Para cambiar un valor, actualizar `ValorNum` y `FechaActualizacion` del registro con el `CompaniaId` y la `Descripcion` deseados. Por ejemplo, `UPDATE dbo.Indicador SET ValorNum = 3, FechaActualizacion = SYSDATETIME() WHERE CompaniaId = 1 AND Descripcion = 'DIAS_ANULACION_BOLETA';` establece tres días para las boletas de la compañía 1. El flag de domingos acepta solo 0 o 1.
+
+## Anulación de factura y salida de caja
+
+La anulación individual de factura comprueba antes de enviar a OSE que exista `dbo.uspRevertirCajaFacturaWEB`. El [script SQL](../scripts/sql/20261130_revertir_caja_factura_web.sql) crea la variante web; debe instalarlo el administrador SQL antes de publicar la API. Tras la aceptación, los estados de la factura y la nota y la regla de caja se actualizan en una transacción local.
+
+La regla reproduce `uspinsertarNC` del escritorio: si la fecha de emisión de la factura es hoy y su concepto es `MERCADERIA`, elimina el detalle seleccionado por la regla de `ConceptoOBS` y los detalles cuyo `NotaIdB` coincide con la nota. No comprueba el estado de la caja: incluso una caja cerrada del mismo día puede verse afectada. Si la factura es de otro día, conserva los movimientos y no crea una reversión. Esta regla heredada usa `NotaIdB` sin distinguir otros orígenes que pueden emplear el mismo identificador; el administrador debe revisar los datos antes de instalarla. No se regularizan anulaciones anteriores automáticamente.
+
+Las notas anuladas quedan fuera de los acumulados PVS; el detalle histórico conserva los valores y la pantalla de factura anulada muestra cero puntos. Si OSE acepta la nota de crédito pero falla el registro o la transacción local, la API informa que requiere regularización y que no debe reenviarse la nota. Para identificar el documento original se prioriza el DocuId enviado y se respeta la compañía, evitando elegir otra fila con la misma serie y número; se usa la referencia como respaldo cuando el ID corresponde a la nota de crédito.

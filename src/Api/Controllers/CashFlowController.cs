@@ -151,6 +151,40 @@ public sealed class CashFlowController : ControllerBase
         if (!await BloquearUsuarioCajaAsync(con, tx, request.UsuarioId, cancellationToken))
             return NotFound(new { ok = false, mensaje = "No se encontró el usuario encargado de la caja." });
 
+        await using var companiaCmd = new SqlCommand("""
+            SELECT p.CompaniaId
+              FROM dbo.Usuarios u
+              LEFT JOIN dbo.Personal p ON p.PersonalId = u.PersonalId
+             WHERE u.UsuarioID = @UsuarioId
+            """, con, tx);
+        companiaCmd.Parameters.Add("@UsuarioId", SqlDbType.Int).Value = request.UsuarioId;
+        var companiaValue = await companiaCmd.ExecuteScalarAsync(cancellationToken);
+        if (companiaValue is null || companiaValue == DBNull.Value || Convert.ToInt32(companiaValue, CultureInfo.InvariantCulture) <= 0)
+            return Conflict(new { ok = false, codigo = "COMPANIA_NO_IDENTIFICADA", mensaje = "No se pudo identificar la compañía para validar los comprobantes pendientes." });
+
+        var companiaId = Convert.ToInt32(companiaValue, CultureInfo.InvariantCulture);
+        var resumenPendiente = await ObtenerResumenBoletasPendienteAsync(con, tx, companiaId, cancellationToken);
+        if (resumenPendiente is not null)
+            return Conflict(new { ok = false, codigo = "RESUMEN_BOLETAS_PENDIENTE", mensaje = resumenPendiente.CrearMensaje("abrir") });
+
+        await using var facturasCmd = new SqlCommand("""
+            SELECT COUNT_BIG(1), MIN(DocuEmision)
+              FROM dbo.DocumentoVenta
+             WHERE CompaniaId = @CompaniaId
+               AND TipoCodigo = '01'
+               AND LTRIM(RTRIM(ISNULL(EstadoSunat, ''))) = 'PENDIENTE'
+               AND DocuEmision < CONVERT(date, GETDATE())
+            """, con, tx);
+        facturasCmd.Parameters.Add("@CompaniaId", SqlDbType.Int).Value = companiaId;
+        await using (var reader = await facturasCmd.ExecuteReaderAsync(cancellationToken))
+        {
+            if (await reader.ReadAsync(cancellationToken) && reader.GetInt64(0) > 0)
+            {
+                var fecha = Convert.ToDateTime(reader[1], CultureInfo.InvariantCulture);
+                return Conflict(new { ok = false, codigo = "FACTURAS_PENDIENTES", mensaje = $"No se puede abrir la caja: hay {reader.GetInt64(0)} factura(s) pendiente(s) de envío a OSE desde el {fecha:dd/MM/yyyy}. Regularízalas antes de abrir." });
+            }
+        }
+
         if (!await ValidarArqueoDiarioAsync(con, tx, cancellationToken))
             return Conflict(new { ok = false, mensaje = MensajeArqueoDiario });
 
@@ -1125,14 +1159,14 @@ public sealed class CashFlowController : ControllerBase
         long Anulaciones,
         long ResumenesSinConsultar)
     {
-        public string CrearMensaje()
+        public string CrearMensaje(string accion = "cerrar")
         {
             var pendientes = new List<string>();
             if (Boletas > 0) pendientes.Add($"{Boletas} boleta(s) pendiente(s) de resumen");
             if (Anulaciones > 0) pendientes.Add($"{Anulaciones} boleta(s) anulada(s) pendiente(s) de baja");
             if (ResumenesSinConsultar > 0) pendientes.Add($"{ResumenesSinConsultar} resumen(es) enviado(s) sin consultar");
 
-            return $"No se puede cerrar la caja: hay {string.Join(", ", pendientes)} del {Fecha:dd/MM/yyyy}. Regulariza el resumen o la baja y consulta el ticket antes de cerrar.";
+            return $"No se puede {accion} la caja: hay {string.Join(", ", pendientes)} del {Fecha:dd/MM/yyyy}. Regulariza el resumen o la baja y consulta el ticket antes de {accion}.";
         }
     }
 
