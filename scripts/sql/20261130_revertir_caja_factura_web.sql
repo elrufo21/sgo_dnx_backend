@@ -18,7 +18,10 @@ BEGIN
      WHERE d.DocuId = @DocuId AND d.TipoCodigo = '01';
 
     IF @NotaId IS NULL
-        THROW 50000, 'No se encontro la factura o su nota para validar caja.', 1;
+    BEGIN
+        RAISERROR('No se encontro la factura o su nota para validar caja.', 16, 1);
+        RETURN;
+    END;
 
     IF @FechaFactura = CONVERT(date, GETDATE()) AND @Concepto = 'MERCADERIA'
     BEGIN

@@ -386,3 +386,11 @@ Estos paquetes reemplazan los builds `20261026-final-final` anteriores e incluye
 ## Inventario en servidores independientes — configuración
 
 La API admite `InventarioVistaPrevia:Modo` con `Local` (predeterminado, dos nombres de base en el servidor principal) o `Conexion` (dos cadenas separadas `ConnectionStrings:InventarioComas` e `InventarioIca`). La plantilla de despliegue incluye los campos vacíos; no reemplazar los appsettings ni guardar credenciales en los ZIP. El cambio requiere publicar esta versión de la API, configurar conexiones y acceso de red entre sedes; no requiere cambios SQL. Ver [inventario valorizado](inventario-permanente-valorizado.md).
+
+## Builds ICA y COMAS con SQL de la sesión — 2026-12-01
+
+- ICA: `artifacts/deploy-ICA-20261201-back-front-sql.zip`, SHA-256 `0C93B09D5AF277BA8CC70D1E9F8F8BF3C29ADD9833391C1CF9030CF98F1094ED`.
+- COMAS: `artifacts/deploy-COMAS-20261201-back-front-sql.zip`, SHA-256 `00F3A325434B358CFCDCE3FE131AE9EF8A15E8107D75A18B689A232B30B0826D`.
+- API .NET 7 win-x64, frontend para cada sede, extensión, agente y SQL. Sin `api/appsettings*.json`; conservar los del servidor. Los paquetes contienen el token del agente y deben compartirse solo con personal autorizado.
+- En `sql/20261130-sesion` se entregan los tres scripts web preparados pero no instalados. El responsable SQL debe revisar dependencias y aplicar lo que corresponda; los SQL históricos son de referencia. No se desplegó ni ejecutó SQL en las sedes. La reversión reproduce la regla de escritorio con los riesgos descritos en `docs/anulacion-documentos.md`. Se sustituyó `THROW` por `RAISERROR` para SQL Server 2008; no usar el ZIP temporal anterior.
+- Los tres scripts superaron TSql100 sin ejecutar escrituras. Las compilaciones y `verify-package.ps1` terminaron correctamente; se compararon los 119 archivos de cada ZIP por SHA-256 y se ejecutaron las comprobaciones de anulación y puntos. Vite compiló con advertencias. El typecheck completo falla con 248 errores de TypeScript existentes, registrados en `artifacts/typecheck-20261201-sesion.log`. No hubo pruebas funcionales de negocio, impresión, OSE ni conexión a las bases de destino.
