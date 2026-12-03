@@ -131,6 +131,13 @@ public class CompaniaRepository : ICompania
         return await GuardarIndicadorAsync(con, null, id, "VENTAS", "ListaProductosTabla", 1, null, listaProductosTabla ? 1 : 0, null, cancellationToken);
     }
 
+    public async Task<bool> ActualizarEditarProductosObsAsync(int id, bool editarProductosObs, CancellationToken cancellationToken = default)
+    {
+        await using var con = new SqlConnection(_connectionString);
+        await con.OpenAsync(cancellationToken);
+        return await GuardarIndicadorAsync(con, null, id, "VENTAS", "EDITAR_PRODUCTOS_OBS", 1, "Permitir reemplazo de productos OBS conservando el total", editarProductosObs ? 1 : 0, null, cancellationToken);
+    }
+
     public async Task<ActualizarConfiguracionCajaResult> ActualizarConfiguracionCajaAsync(
         int id,
         bool flagCaja,

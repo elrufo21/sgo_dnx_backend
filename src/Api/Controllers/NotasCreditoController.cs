@@ -54,18 +54,32 @@ public sealed class NotasCreditoController : ControllerBase
         if (!TryCompany(out var companyId)) return Forbid();
         await using var connection = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
         await connection.OpenAsync(ct);
-        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion')", connection);
-        var hasDetailDescription = await schemaCommand.ExecuteScalarAsync(ct) is not DBNull;
+        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion'), OBJECT_ID('dbo.DocumentoVentaCpeWeb', 'U')", connection);
+        await using var schemaReader = await schemaCommand.ExecuteReaderAsync(ct);
+        await schemaReader.ReadAsync(ct);
+        var hasDetailDescription = !schemaReader.IsDBNull(0);
+        var hasCpeWeb = !schemaReader.IsDBNull(1);
+        await schemaReader.CloseAsync();
         var detailDescription = hasDetailDescription ? "NULLIF(LTRIM(RTRIM(dd.DetalleDescripcion)), '')" : "NULL";
+        var cpeJoin = hasCpeWeb ? "LEFT JOIN dbo.DocumentoVentaCpeWeb w ON w.DocuId = d.DocuId" : "";
+        var clientName = hasCpeWeb ? "COALESCE(NULLIF(LTRIM(RTRIM(w.ClienteRazon)), ''), c.ClienteRazon)" : "c.ClienteRazon";
+        var clientRuc = hasCpeWeb ? "COALESCE(NULLIF(LTRIM(RTRIM(w.ClienteRuc)), ''), c.ClienteRuc)" : "c.ClienteRuc";
+        var clientDni = hasCpeWeb ? "COALESCE(NULLIF(LTRIM(RTRIM(w.ClienteDni)), ''), c.ClienteDni)" : "c.ClienteDni";
+        var clientAddress = hasCpeWeb ? "COALESCE(NULLIF(LTRIM(RTRIM(w.DireccionFiscal)), ''), c.ClienteDireccion)" : "c.ClienteDireccion";
         await using var command = new SqlCommand($"""
             SELECT d.DocuId, d.DocuSerie, d.DocuNumero, d.DocuEmision, d.DocuNroGuia,
                    d.DocuConcepto, d.DocuEstado, d.EstadoSunat, d.DocuUsuario,
                    d.DocuSubTotal, d.DocuIgv, d.DocuTotal,
-                   c.ClienteRazon, c.ClienteRuc, c.ClienteDni,
+                   {clientName} AS ClienteRazon, {clientRuc} AS ClienteRuc, {clientDni} AS ClienteDni,
+                   {clientAddress} AS DireccionFiscal, company.CompaniaComercial, company.CompaniaEmail,
+                   d.DocuHash, d.DocuLetras, d.DocuGravada, d.DocuDescuento, d.ICBPER,
+                   original.TipoCodigo AS OriginalTipoCodigo,
                    original.DocuSerie AS OriginalSerie, original.DocuNumero AS OriginalNumero,
                    original.NotaId AS OriginalNotaId
               FROM dbo.DocumentoVenta d
               LEFT JOIN dbo.Cliente c ON c.ClienteId = d.ClienteId
+              LEFT JOIN dbo.Compania company ON company.CompaniaId = d.CompaniaId
+              {cpeJoin}
               OUTER APPLY (
                    SELECT MIN(o.DocuId) AS DocuId FROM dbo.DocumentoVenta o
                    WHERE o.CompaniaId = d.CompaniaId AND o.TipoCodigo IN ('01', '03')
@@ -79,7 +93,7 @@ public sealed class NotasCreditoController : ControllerBase
              WHERE d.DocuId = @Id AND d.CompaniaId = @CompaniaId AND d.TipoCodigo = '07';
             SELECT dd.DetalleId, COALESCE(p.ProductoCodigo, matched.ProductoCodigo) AS ProductoCodigo,
                    COALESCE({detailDescription}, p.ProductoNombre, matched.ProductoNombre) AS ProductoNombre,
-                   dd.DetalleCantidad, dd.DetallPrecio, dd.DetalleImporte
+                   dd.DetalleCantidad, dd.DetallPrecio, dd.DetalleImporte, dd.DetalleUM
               FROM dbo.DetalleDocumento dd
               INNER JOIN dbo.DocumentoVenta d ON d.DocuId = dd.DocuId
               LEFT JOIN dbo.Producto p ON p.IdProducto = dd.IdProducto
@@ -109,17 +123,24 @@ public sealed class NotasCreditoController : ControllerBase
         await using var reader = await command.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct)) return NotFound();
         var nota = MapHeader(reader);
+        var pdf = new {
+            direccion = Text(reader, "DireccionFiscal"), nombreComercial = Text(reader, "CompaniaComercial"),
+            email = Text(reader, "CompaniaEmail"), hash = Text(reader, "DocuHash"), letras = Text(reader, "DocuLetras"),
+            gravada = NullableAmount(reader, "DocuGravada"), descuento = NullableAmount(reader, "DocuDescuento"),
+            icbper = NullableAmount(reader, "ICBPER"), tipoReferencia = Text(reader, "OriginalTipoCodigo")
+        };
         var ventaNotaId = reader["OriginalNotaId"] == DBNull.Value ? (long?)null : Convert.ToInt64(reader["OriginalNotaId"], CultureInfo.InvariantCulture);
         var detalles = new List<object>();
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct))
-            detalles.Add(new { id = Convert.ToInt64(reader["DetalleId"], CultureInfo.InvariantCulture), codigo = Text(reader, "ProductoCodigo"), descripcion = Text(reader, "ProductoNombre"), cantidad = Amount(reader, "DetalleCantidad"), precio = Amount(reader, "DetallPrecio"), importe = Amount(reader, "DetalleImporte") });
-        return Ok(new { nota, detalles, ventaNotaId });
+            detalles.Add(new { id = Convert.ToInt64(reader["DetalleId"], CultureInfo.InvariantCulture), codigo = Text(reader, "ProductoCodigo"), descripcion = Text(reader, "ProductoNombre"), unidad = Text(reader, "DetalleUM"), cantidad = Amount(reader, "DetalleCantidad"), precio = Amount(reader, "DetallPrecio"), importe = Amount(reader, "DetalleImporte") });
+        return Ok(new { nota, detalles, ventaNotaId, pdf });
     }
 
     private bool TryCompany(out int id) => int.TryParse(User.FindFirstValue("companiaId"), out id) && id > 0;
     private static string Text(SqlDataReader reader, string column) => reader[column] == DBNull.Value ? "" : Convert.ToString(reader[column], CultureInfo.InvariantCulture)?.Trim() ?? "";
     private static decimal Amount(SqlDataReader reader, string column) => reader[column] == DBNull.Value ? 0 : Convert.ToDecimal(reader[column], CultureInfo.InvariantCulture);
+    private static decimal? NullableAmount(SqlDataReader reader, string column) => reader[column] == DBNull.Value ? null : Convert.ToDecimal(reader[column], CultureInfo.InvariantCulture);
     private static object MapHeader(SqlDataReader reader) => new
     {
         id = Convert.ToInt64(reader["DocuId"], CultureInfo.InvariantCulture),

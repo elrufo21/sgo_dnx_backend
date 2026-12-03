@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Claims;
+using Ecommerce.Api.Security;
 using Ecommerce.Application.Contracts.Companias;
 using Ecommerce.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -141,6 +143,17 @@ public class CompaniaController : ControllerBase
     }
 
     [Authorize]
+    [RequirePermission("CONFIGURACION.VENTAS_BOLETAS")]
+    [HttpPatch("{id}/editar-productos-obs")]
+    public async Task<IActionResult> ActualizarEditarProductosObs(int id, [FromBody] ActualizarEditarProductosObsRequest? request, CancellationToken cancellationToken)
+    {
+        if (id <= 0 || request?.EditarProductosObs is null) return BadRequest();
+        if (!int.TryParse(User.FindFirstValue("companiaId"), out var companyId) || companyId != id) return Forbid();
+        if (!await _mediator.ActualizarEditarProductosObsAsync(id, request.EditarProductosObs.Value, cancellationToken)) return NotFound();
+        return Ok(new { ok = true, companiaId = id, editarProductosObs = request.EditarProductosObs });
+    }
+
+    [Authorize]
     [HttpGet("{id}/caja-configuracion/estado", Name = "ObtenerEstadoCajasConfiguracion")]
     [ProducesResponseType((int)HttpStatusCode.OK)]
     public async Task<IActionResult> ObtenerEstadoCajasConfiguracion(int id, CancellationToken cancellationToken)
@@ -237,6 +250,11 @@ public class ActualizarFlagCapturaRequest
 public class ActualizarListaProductosTablaRequest
 {
     public bool ListaProductosTabla { get; set; }
+}
+
+public class ActualizarEditarProductosObsRequest
+{
+    public bool? EditarProductosObs { get; set; }
 }
 
 public class ActualizarConfiguracionCajaRequest

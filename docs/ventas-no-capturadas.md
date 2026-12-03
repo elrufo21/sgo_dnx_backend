@@ -4,4 +4,6 @@ La pantalla consulta el reporte por concepto OBS y rango de fechas; permite busc
 
 La barra de filtros sitúa el buscador a la izquierda y el selector de concepto a su derecha, junto a las demás acciones y fechas. La búsqueda filtra inmediatamente los registros cargados, sin distinguir mayúsculas; al cambiar de concepto se limpia.
 
-El pie muestra el conteo de ítems y el total filtrado en un cuadro compacto con el componente de totales compartido por los listados.
+El pie del listado muestra el total filtrado en un cuadro compacto con el componente de totales compartido por los listados.
+
+En el PDF, el conteo de ítems aparece a la izquierda y el total filtrado a la derecha, con una fuente más grande y en negrita.
