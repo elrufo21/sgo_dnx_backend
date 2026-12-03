@@ -10,7 +10,7 @@ El proceso de escritorio requería cargar Kardex desde ventas y compras con `Ing
 
 1. Entra en **Contabilidad → Inventario permanente valorizado**.
 2. Indica la fecha inicial y la fecha final del reporte.
-3. Si corresponde, ingresa el **Último INV** de cada producto y presiona Enter o sal de la celda para guardarlo. El campo vacío y el valor cero usan saldo inicial cero en el Excel. Si borras un valor guardado, se actualiza a cero.
+3. Si corresponde, ingresa el **Último INV** de cada producto como número entero y presiona Enter o sal de la celda para guardarlo. El campo vacío y el valor cero usan saldo inicial cero en el Excel. Si borras un valor guardado, se actualiza a cero. Los saldos decimales registrados anteriormente se conservan hasta que se editen.
 4. Marca los productos mediante sus casillas y pulsa **Exportar seleccionados**. El Excel incluye 22 columnas en la hoja **Kardex**. La pantalla avisa cuando un producto seleccionado se omite por falta de movimientos.
 
 El saldo inicial se guarda por **código base y fecha inicial**. Por ejemplo, para `FB007` con fecha inicial **01/11/2026**, cambiar la fecha final conserva ese saldo. Cambiar la fecha inicial recupera el saldo guardado para la nueva fecha. **Stock vigente** muestra el stock del código local sin prefijo. Es un dato de consulta distinto del saldo inicial.

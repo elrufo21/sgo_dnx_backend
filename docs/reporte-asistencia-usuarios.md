@@ -8,12 +8,12 @@ Consultar las marcaciones de asistencia por personal o de todo el personal en un
 
 - Abrir **Reportes > Reporte de asistencia Web**.
 - Seleccionar **Reporte General** para consultar a todo el personal, o desmarcarlo y elegir una persona.
-- Elegir **Fecha inicio** y **Fecha fin**, y pulsar **Buscar**. El rango inicial cubre el mes actual completo.
-- **Limpiar** restablece el rango inicial, activa Reporte General y descarta los resultados mostrados.
+- Elegir **Fecha inicio** y después **Fecha fin**, o pulsar **Buscar** para aplicar el rango. El rango inicial corresponde al día actual.
+- **Limpiar** restablece el rango inicial, activa Reporte General y consulta nuevamente.
 - **Imprimir** prepara una versión horizontal con todas las filas consultadas, sin limitarse a la página actual de la tabla.
-- Buscar en la tabla por nombre, `PersonalId` o estado.
+- Seleccionar una persona para consultar sus registros, o activar Reporte General para ver a todo el personal.
 
-La pantalla muestra fecha, día, personal, ingreso, salida a refrigerio, retorno, salida, cantidad de tardanzas y estado de asistencia, además del total de días trabajados en las filas consultadas. La paginación, búsqueda y tamaño de tabla usan el componente compartido `DataTable`.
+La pantalla muestra fecha, día, personal, ingreso, salida a refrigerio, retorno, salida, cantidad de tardanzas y estado de asistencia, además del total de días trabajados en las filas consultadas. La paginación y tamaño de tabla usan el componente compartido `DataTable`.
 
 ## API y permisos
 

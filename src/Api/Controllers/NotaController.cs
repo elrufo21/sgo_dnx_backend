@@ -3705,6 +3705,23 @@ public async Task<IActionResult> EnviarNotaCreditoFacturaServicioOse(
             {
                 return BadRequest("NotaPedido requerida.");
             }
+            if (request.TotalObsOriginal is decimal totalObs)
+            {
+                if (!int.TryParse(User.FindFirstValue("companiaId"), out var companyId) || companyId <= 0 || request.Nota.CompaniaId != companyId)
+                    return Forbid();
+                if (!string.Equals(request.Nota.ConceptoOBS?.Trim(), "VENTA", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(request.Nota.NotaTransaccion))
+                    return BadRequest(new { ok = false, mensaje = "La validación OBS requiere una venta capturada y su transacción." });
+                await using var connection = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
+                await using var flagCommand = new SqlCommand(@"SELECT COUNT(*) FROM dbo.Indicador WHERE CompaniaId = @companyId AND Area = 'VENTAS' AND TipoIndicador = 1 AND IdIndicador IS NULL AND Descripcion = 'EDITAR_PRODUCTOS_OBS' AND ValorNum = 1", connection);
+                flagCommand.Parameters.Add("@companyId", SqlDbType.Int).Value = companyId;
+                await connection.OpenAsync(cancellationToken);
+                if (Convert.ToInt32(await flagCommand.ExecuteScalarAsync(cancellationToken)) != 1)
+                    return BadRequest(new { ok = false, mensaje = "La edición de productos OBS no está habilitada para esta compañía." });
+                var items = request.Detalles ?? new List<DetalleNota>();
+                var totalDetalle = Math.Round(items.Sum(item => (item.DetalleCantidad ?? 0m) * (item.DetallePrecio ?? 0m)) - (request.Nota.NotaDescuento ?? 0m), 2, MidpointRounding.AwayFromZero);
+                if (totalObs <= 0 || totalObs != Math.Round(totalObs, 2) || (request.Nota.NotaDescuento ?? 0m) < 0 || items.Count == 0 || items.Any(item => item.IdProducto is null or <= 0 || item.DetalleCantidad is null or <= 0 || item.DetalleCantidad != Math.Truncate(item.DetalleCantidad.Value) || item.DetallePrecio is null or < 0) || totalDetalle != totalObs || request.Nota.NotaTotal != totalObs)
+                    return BadRequest(new { ok = false, mensaje = "El total de los productos debe coincidir con el total original de OBS." });
+            }
             if (RequiereSerieMaquina(request.Nota.NotaDocu))
             {
                 var maquinaLimpia = request.MachineName?.Trim() ?? string.Empty;
@@ -11527,6 +11544,7 @@ public class NotaPedidoConDetalleRequest
     public NotaPedido? Nota { get; set; }
     public List<DetalleNota>? Detalles { get; set; }
     public string? MachineName { get; set; }
+    public decimal? TotalObsOriginal { get; set; }
 }
 
 public class AnularDocumentoRequest
