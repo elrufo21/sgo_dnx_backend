@@ -10,6 +10,8 @@ La columna **Estado** usa `DocumentoVenta.DocuEstado`, excepto cuando la nota vi
 
 `GET /api/v1/NotasCredito?fechaInicio=YYYY-MM-DD&fechaFin=YYYY-MM-DD` lista por fecha de emisión los documentos `TipoCodigo = '07'` de la compañía del usuario autenticado. `GET /api/v1/NotasCredito/{id}` devuelve la cabecera y las filas de `DetalleDocumento` de esa nota, cuando existen. Ambos requieren `CONTABILIDAD.VER`, son de solo lectura y no crean ni modifican objetos SQL. La descripción del detalle procede del producto vinculado; si no existe, se muestra vacía. La referencia procede de `DocuNroGuia`.
 
+Para el PDF, `DocuGravada` y `DocuDescuento` se consultan cuando existen en `DocumentoVenta`; si faltan, se devuelven como `null`, sin impedir la visualización de la nota.
+
 ## Procedimientos
 
 - `dbo.LDdocumentosweb`: recibe `@FechaInicio` y `@FechaFin`, y devuelve las ventas en el formato delimitado que usa PDT Empresa.

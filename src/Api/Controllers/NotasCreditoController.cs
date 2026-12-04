@@ -54,11 +54,13 @@ public sealed class NotasCreditoController : ControllerBase
         if (!TryCompany(out var companyId)) return Forbid();
         await using var connection = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
         await connection.OpenAsync(ct);
-        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion'), OBJECT_ID('dbo.DocumentoVentaCpeWeb', 'U')", connection);
+        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion'), OBJECT_ID('dbo.DocumentoVentaCpeWeb', 'U'), COL_LENGTH('dbo.DocumentoVenta', 'DocuGravada'), COL_LENGTH('dbo.DocumentoVenta', 'DocuDescuento')", connection);
         await using var schemaReader = await schemaCommand.ExecuteReaderAsync(ct);
         await schemaReader.ReadAsync(ct);
         var hasDetailDescription = !schemaReader.IsDBNull(0);
         var hasCpeWeb = !schemaReader.IsDBNull(1);
+        var hasGravada = !schemaReader.IsDBNull(2);
+        var hasDescuento = !schemaReader.IsDBNull(3);
         await schemaReader.CloseAsync();
         var detailDescription = hasDetailDescription ? "NULLIF(LTRIM(RTRIM(dd.DetalleDescripcion)), '')" : "NULL";
         var cpeJoin = hasCpeWeb ? "LEFT JOIN dbo.DocumentoVentaCpeWeb w ON w.DocuId = d.DocuId" : "";
@@ -72,7 +74,8 @@ public sealed class NotasCreditoController : ControllerBase
                    d.DocuSubTotal, d.DocuIgv, d.DocuTotal,
                    {clientName} AS ClienteRazon, {clientRuc} AS ClienteRuc, {clientDni} AS ClienteDni,
                    {clientAddress} AS DireccionFiscal, company.CompaniaComercial, company.CompaniaEmail,
-                   d.DocuHash, d.DocuLetras, d.DocuGravada, d.DocuDescuento, d.ICBPER,
+                   d.DocuHash, d.DocuLetras, {(hasGravada ? "d.DocuGravada" : "NULL")} AS DocuGravada,
+                   {(hasDescuento ? "d.DocuDescuento" : "NULL")} AS DocuDescuento, d.ICBPER,
                    original.TipoCodigo AS OriginalTipoCodigo,
                    original.DocuSerie AS OriginalSerie, original.DocuNumero AS OriginalNumero,
                    original.NotaId AS OriginalNotaId

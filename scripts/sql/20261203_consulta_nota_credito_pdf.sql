@@ -8,14 +8,21 @@ IF @CompaniaId IS NULL OR @DocuId IS NULL
     THROW 50000, 'Indique CompaniaId y DocuId antes de consultar.', 1;
 
 SELECT d.DocuId, d.DocuSerie, d.DocuNumero, d.DocuEmision, d.DocuNroGuia,
-       d.DocuConcepto, d.DocuHash, d.DocuLetras, d.DocuGravada,
-       d.DocuDescuento, d.ICBPER, d.DocuSubTotal, d.DocuIgv, d.DocuTotal,
+       d.DocuConcepto, d.DocuHash, d.DocuLetras,
+       d.ICBPER, d.DocuSubTotal, d.DocuIgv, d.DocuTotal,
        c.ClienteRazon, c.ClienteRuc, c.ClienteDni, c.ClienteDireccion,
        company.CompaniaComercial, company.CompaniaEmail
 FROM dbo.DocumentoVenta d
 LEFT JOIN dbo.Cliente c ON c.ClienteId = d.ClienteId
 LEFT JOIN dbo.Compania company ON company.CompaniaId = d.CompaniaId
 WHERE d.DocuId = @DocuId AND d.CompaniaId = @CompaniaId AND d.TipoCodigo = '07';
+
+/* Los importes son opcionales en algunas estructuras de DocumentoVenta. */
+DECLARE @ImportesSql nvarchar(max) = N'SELECT ' +
+    CASE WHEN COL_LENGTH('dbo.DocumentoVenta', 'DocuGravada') IS NOT NULL THEN N'd.DocuGravada' ELSE N'NULL' END + N' AS DocuGravada, ' +
+    CASE WHEN COL_LENGTH('dbo.DocumentoVenta', 'DocuDescuento') IS NOT NULL THEN N'd.DocuDescuento' ELSE N'NULL' END + N' AS DocuDescuento
+    FROM dbo.DocumentoVenta d WHERE d.DocuId = @Id AND d.CompaniaId = @Company AND d.TipoCodigo = ''07'';';
+EXEC sys.sp_executesql @ImportesSql, N'@Id bigint, @Company int', @Id = @DocuId, @Company = @CompaniaId;
 
 SELECT dd.DetalleId, dd.DetalleCantidad, dd.DetallPrecio, dd.DetalleImporte, dd.DetalleUM
 FROM dbo.DetalleDocumento dd

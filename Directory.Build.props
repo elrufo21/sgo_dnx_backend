@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup Condition="'$(EnableProjectDataOnBuild)' == 'true' and $([System.String]::Copy('$(CustomAfterMicrosoftCommonTargets)').Contains('Microsoft.NET.ProjectData.targets'))">
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>
