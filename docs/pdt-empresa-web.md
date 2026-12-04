@@ -12,6 +12,10 @@ La columna **Estado** usa `DocumentoVenta.DocuEstado`, excepto cuando la nota vi
 
 Para el PDF, `DocuGravada` y `DocuDescuento` se consultan cuando existen en `DocumentoVenta`; si faltan, se devuelven como `null`, sin impedir la visualización de la nota.
 
+La API usa `dbo.uspNotaCreditoDetalleWeb` cuando está instalado y, si aún no existe, mantiene la consulta anterior. Instalar [20261204_nota_credito_detalle_web.sql](../scripts/sql/20261204_nota_credito_detalle_web.sql) en cada base utilizada por la API. El procedimiento determina el documento original una sola vez y devuelve los mismos dos conjuntos de resultados (cabecera y detalles). No crea índices; conviene revisar el plan de ejecución y medir los tiempos en cada base antes de proponerlos.
+
+El script usa sintaxis compatible con SQL Server 2008: crea un procedimiento provisional si no existe y después lo altera. El responsable SQL debe respaldar cualquier definición existente y revisar el resultado; si falla el lote ALTER después de crear el provisional, debe corregirlo antes de utilizar la función.
+
 ## Procedimientos
 
 - `dbo.LDdocumentosweb`: recibe `@FechaInicio` y `@FechaFin`, y devuelve las ventas en el formato delimitado que usa PDT Empresa.

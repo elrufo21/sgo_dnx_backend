@@ -207,6 +207,7 @@ public sealed class PettyCashMovementController : ControllerBase
         long id,
         [FromForm] int usuarioId,
         [FromForm] IFormFile? imagen,
+        [FromForm] string? rutaImagenActual,
         CancellationToken cancellationToken)
     {
         if (id <= 0 || usuarioId <= 0 || imagen is null)
@@ -239,8 +240,8 @@ public sealed class PettyCashMovementController : ControllerBase
             var rutaActual = await movimientoCmd.ExecuteScalarAsync(cancellationToken);
             if (rutaActual is null)
                 return NotFound(new { ok = false, mensaje = "No se encontró el movimiento de caja chica." });
-            if (!string.IsNullOrWhiteSpace(rutaActual.ToString()))
-                return Conflict(new { ok = false, mensaje = "Este movimiento ya tiene una imagen adjunta." });
+            if (!string.Equals(rutaActual.ToString()?.Trim(), (rutaImagenActual ?? string.Empty).Trim(), StringComparison.Ordinal))
+                return Conflict(new { ok = false, mensaje = "La imagen cambió; vuelve a cargar el movimiento." });
         }
 
         string rutaImagen;
@@ -258,8 +259,7 @@ public sealed class PettyCashMovementController : ControllerBase
             await using var updateCmd = new SqlCommand("""
                 UPDATE CajaDetalle SET RutaImagen = @RutaImagen
                  WHERE DetalleId = @DetalleId AND CajaId = @CajaId
-                   AND ISNULL(NotaId, 0) = 0 AND ISNULL(Vista, '') = ''
-                   AND ISNULL(RutaImagen, '') = '';
+                   AND ISNULL(NotaId, 0) = 0 AND ISNULL(Vista, '') = '';
                 """, con, tx);
             var detalleId = updateCmd.Parameters.Add("@DetalleId", SqlDbType.Decimal);
             detalleId.Precision = 38;

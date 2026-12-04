@@ -13,7 +13,8 @@ La pantalla también muestra la validación histórica del escritorio: cuenta to
 1. Abrir **Caja → Depósitos centros**.
 2. Buscar por fechas; la primera carga muestra el mes actual. La búsqueda de la tabla filtra movimiento, entidad, operación, descripción y usuario.
 3. Registrar movimiento, entidad/operación cuando corresponda, descripción, importe e imagen. Se aceptan JPG, PNG y WEBP hasta 5 MB.
-4. Seleccionar una fila para consultar sus datos o adjuntar/reemplazar su comprobante. Los datos financieros existentes no se editan desde esta pantalla.
+4. Seleccionar una fila, con clic o con Enter o espacio, para consultar sus datos o adjuntar/reemplazar su comprobante. Los datos financieros existentes no se editan desde esta pantalla.
+   Al limpiar la vista previa, el selector permanece disponible; el reemplazo se aplica al guardar la nueva imagen.
 5. Eliminar requiere el permiso de gestión y la contraseña del usuario autenticado; el servidor verifica esa clave contra la misma cuenta antes de borrar el registro y su imagen local.
 
 El selector de entidad bancaria muestra **(SELECCIONE)** mientras no se haya elegido una entidad. Para depósito y tarjeta, se debe seleccionar una antes de guardar.

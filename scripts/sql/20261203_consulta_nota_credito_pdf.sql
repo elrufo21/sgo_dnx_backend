@@ -5,7 +5,10 @@ DECLARE @CompaniaId int = NULL;
 DECLARE @DocuId bigint = NULL;
 
 IF @CompaniaId IS NULL OR @DocuId IS NULL
-    THROW 50000, 'Indique CompaniaId y DocuId antes de consultar.', 1;
+BEGIN
+    RAISERROR('Indique CompaniaId y DocuId antes de consultar.', 16, 1);
+    RETURN;
+END;
 
 SELECT d.DocuId, d.DocuSerie, d.DocuNumero, d.DocuEmision, d.DocuNroGuia,
        d.DocuConcepto, d.DocuHash, d.DocuLetras,

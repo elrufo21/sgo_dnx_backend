@@ -65,6 +65,8 @@ Evitar transformar la columna a texto en el filtro, por ejemplo `CONVERT(char(8)
 ### 3. Cantidad descargada y paginación
 
 - NotaPedido: el store consulta `/Nota/lista-cadena`; `listaNotaPedido` serializa todas las filas del rango mediante `FOR XML PATH`. Además, `NotaPedidoRepository.ListarAsync` recibe `page/pageSize` pero deriva a `ListarCadenaAsync` y no los aplica a esa consulta.
+
+Al volver con la flecha desde la vista de una nota sin cambios, el listado reutiliza las filas en memoria si coinciden la sesión, la compañía y las fechas consultadas. La navegación desde el menú, una búsqueda explícita o un cambio en la nota o en pagos vuelve a consultar la API. Si no hay una respuesta previa compatible, también se consulta nuevamente.
 - Documentos/PDT: `/Nota/ld-documentos` obtiene todo el rango serializado por `LDdocumentosweb`.
 - OBS: el controlador construye una lista con todas las filas del rango y la devuelve completa.
 

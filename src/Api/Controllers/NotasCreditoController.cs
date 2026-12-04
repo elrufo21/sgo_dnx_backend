@@ -54,13 +54,14 @@ public sealed class NotasCreditoController : ControllerBase
         if (!TryCompany(out var companyId)) return Forbid();
         await using var connection = new SqlConnection(_configuration.GetConnectionString("DefaultConnection"));
         await connection.OpenAsync(ct);
-        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion'), OBJECT_ID('dbo.DocumentoVentaCpeWeb', 'U'), COL_LENGTH('dbo.DocumentoVenta', 'DocuGravada'), COL_LENGTH('dbo.DocumentoVenta', 'DocuDescuento')", connection);
+        await using var schemaCommand = new SqlCommand("SELECT COL_LENGTH('dbo.DetalleDocumento', 'DetalleDescripcion'), OBJECT_ID('dbo.DocumentoVentaCpeWeb', 'U'), COL_LENGTH('dbo.DocumentoVenta', 'DocuGravada'), COL_LENGTH('dbo.DocumentoVenta', 'DocuDescuento'), OBJECT_ID('dbo.uspNotaCreditoDetalleWeb', 'P')", connection);
         await using var schemaReader = await schemaCommand.ExecuteReaderAsync(ct);
         await schemaReader.ReadAsync(ct);
         var hasDetailDescription = !schemaReader.IsDBNull(0);
         var hasCpeWeb = !schemaReader.IsDBNull(1);
         var hasGravada = !schemaReader.IsDBNull(2);
         var hasDescuento = !schemaReader.IsDBNull(3);
+        var hasDetailProcedure = !schemaReader.IsDBNull(4);
         await schemaReader.CloseAsync();
         var detailDescription = hasDetailDescription ? "NULLIF(LTRIM(RTRIM(dd.DetalleDescripcion)), '')" : "NULL";
         var cpeJoin = hasCpeWeb ? "LEFT JOIN dbo.DocumentoVentaCpeWeb w ON w.DocuId = d.DocuId" : "";
@@ -121,6 +122,11 @@ public sealed class NotasCreditoController : ControllerBase
              WHERE d.DocuId = @Id AND d.CompaniaId = @CompaniaId AND d.TipoCodigo = '07'
              ORDER BY dd.DetalleId;
             """, connection);
+        if (hasDetailProcedure)
+        {
+            command.CommandText = "dbo.uspNotaCreditoDetalleWeb";
+            command.CommandType = CommandType.StoredProcedure;
+        }
         command.Parameters.Add("@Id", SqlDbType.BigInt).Value = id;
         command.Parameters.Add("@CompaniaId", SqlDbType.Int).Value = companyId;
         await using var reader = await command.ExecuteReaderAsync(ct);
