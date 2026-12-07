@@ -208,11 +208,12 @@ public sealed class PettyCashMovementController : ControllerBase
         [FromForm] int usuarioId,
         [FromForm] IFormFile? imagen,
         [FromForm] string? rutaImagenActual,
+        [FromForm] bool eliminarImagen,
         CancellationToken cancellationToken)
     {
-        if (id <= 0 || usuarioId <= 0 || imagen is null)
-            return BadRequest(new { ok = false, mensaje = "Movimiento, usuario e imagen son obligatorios." });
-        if (!EsImagenValida(imagen, out var errorImagen))
+        if (id <= 0 || usuarioId <= 0 || (imagen is null && !eliminarImagen) || (imagen is not null && eliminarImagen))
+            return BadRequest(new { ok = false, mensaje = "Indica el movimiento y la imagen que deseas guardar o eliminar." });
+        if (imagen is not null && !EsImagenValida(imagen, out var errorImagen))
             return BadRequest(new { ok = false, mensaje = errorImagen });
 
         var connectionString = _configuration.GetConnectionString("DefaultConnection");
@@ -244,9 +245,10 @@ public sealed class PettyCashMovementController : ControllerBase
                 return Conflict(new { ok = false, mensaje = "La imagen cambió; vuelve a cargar el movimiento." });
         }
 
-        string rutaImagen;
-        await using (var stream = imagen.OpenReadStream())
+        var rutaImagen = "";
+        if (imagen is not null)
         {
+            await using var stream = imagen.OpenReadStream();
             rutaImagen = await _localImageService.UploadImage(new ImageData
             {
                 ImageStream = stream,
@@ -270,7 +272,7 @@ public sealed class PettyCashMovementController : ControllerBase
             if (await updateCmd.ExecuteNonQueryAsync(cancellationToken) != 1)
             {
                 await tx.RollbackAsync(cancellationToken);
-                await EliminarImagenAsync(rutaImagen);
+                if (!string.IsNullOrEmpty(rutaImagen)) await EliminarImagenAsync(rutaImagen);
                 return Conflict(new { ok = false, mensaje = "No se pudo adjuntar la imagen; vuelve a cargar el movimiento." });
             }
 
@@ -279,11 +281,11 @@ public sealed class PettyCashMovementController : ControllerBase
         catch
         {
             await tx.RollbackAsync(CancellationToken.None);
-            await EliminarImagenAsync(rutaImagen);
+            if (!string.IsNullOrEmpty(rutaImagen)) await EliminarImagenAsync(rutaImagen);
             throw;
         }
 
-        return Ok(new { ok = true, mensaje = "Imagen adjuntada al movimiento.", rutaImagen });
+        return Ok(new { ok = true, mensaje = eliminarImagen ? "Imagen eliminada del movimiento." : "Imagen adjuntada al movimiento.", rutaImagen });
     }
 
     [HttpDelete("{id:long}")]

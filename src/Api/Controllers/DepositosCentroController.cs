@@ -141,7 +141,7 @@ public sealed class DepositosCentroController : ControllerBase
             (movimiento == "EFECTIVO" && entidad != "-"))
             return BadRequest(new { ok = false, mensaje = "Revisa movimiento, entidad, operación, descripción e importe." });
         if (request.Id < 0 || imagen is null)
-            return BadRequest(new { ok = false, mensaje = "Adjunta la imagen del depósito." });
+            return BadRequest(new { ok = false, mensaje = "La imagen del depósito es obligatoria. Adjunta una imagen." });
         if (imagen is not null && !ImagenValida(imagen))
             return BadRequest(new { ok = false, mensaje = "Adjunta una imagen JPG, PNG o WEBP de hasta 5 MB." });
 

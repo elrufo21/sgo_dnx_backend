@@ -364,6 +364,7 @@ public class NotaController : ControllerBase
 
         const string sql = """
             SELECT TOP (1) d.DocuId,
+                   ISNULL(d.DocuHash, '') AS DocuHash,
                    ISNULL(w.DocuXmlUrl, '') AS XmlUrl,
                    ISNULL(w.DocuCdrUrl, '') AS CdrUrl
             FROM DocumentoVenta d
@@ -387,6 +388,7 @@ public class NotaController : ControllerBase
         {
             ok = true,
             docuId = Convert.ToInt64(reader["DocuId"], CultureInfo.InvariantCulture),
+            docuHash = reader["DocuHash"]?.ToString()?.Trim() ?? string.Empty,
             xmlUrl = reader["XmlUrl"]?.ToString()?.Trim() ?? string.Empty,
             cdrUrl = reader["CdrUrl"]?.ToString()?.Trim() ?? string.Empty
         });
