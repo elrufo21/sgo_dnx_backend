@@ -410,3 +410,25 @@ La API admite `InventarioVistaPrevia:Modo` con `Local` (predeterminado, dos nomb
 - Build desde `0818537` con únicamente la corrección de la fecha de ticket; no incluye los cambios en curso del formulario de guía. Usa `NotaFecha` de la venta para el texto y QR de la copia, y avisa si falta fecha u hora. La fecha de la nota podría diferir del CPE histórico, cuya fecha y hora no se reciben en la consulta actual; contrastar con el XML cuando corresponda.
 - Pasaron las pruebas de formato, ESLint sin errores (cuatro advertencias existentes), la compilación Vite y las comprobaciones de integridad, 8 archivos, direcciones y token. No se ejecutó typecheck completo ni se probó con comprobantes reales o impresoras de las sedes. Ambos ZIP contienen el token de impresión y solo deben compartirse con personal autorizado.
 - Son actualizaciones únicamente de web, no desplegadas. Respaldar el sitio IIS y copiar el contenido de `web/`; conservar backend, configuración, medios y llaves. Probar boleta y factura antiguas, impresión, descarga y QR. No se ejecutó SQL.
+
+## Frontend de consulta DNI/RUC — 2026-12-05
+
+- Se prepararon artifacts/frontend-COMAS-20261205-ticket-fecha-consulta.zip y artifacts/frontend-ICA-20261205-ticket-fecha-consulta.zip partiendo de los ZIP de fecha de ticket del 04/12. Se incorporó VITE_API_DOCUMENTO al archivo JavaScript de cada paquete y se actualizó su README. Se conservó el resto de archivos y direcciones de cada sede.
+- Se validaron la integridad del ZIP, la sintaxis del JavaScript y que el único cambio funcional respecto del paquete original corresponda al token de consulta. No se comprobó el token contra APIsPerú ni se desplegaron los paquetes.
+- La consulta sigue enviándose desde el navegador y el token es visible en la web publicada. Los ZIP contienen tokens y deben compartirse únicamente con personal autorizado.
+
+## Build COMAS con SQL desde el 01/12 — 2026-12-07
+
+- Se preparó artifacts/deploy-COMAS-20261207-back-front-sql.zip para web 192.168.18.47:8080 y API 192.168.18.47:8081/api/v1. SHA-256 68FEA3322C0380B4139BE90F15190385B75AD635637DB925EBEB173DBC340C69.
+- Contiene frontend y API actuales, SQL del 03 al 05 de diciembre y el procedimiento de reversión modificado el 01/12. El SQL/LEEME describe orden y propósito. Son scripts para revisión, sin confirmación de ejecución en las sedes; no se realizó ninguna escritura en SQL.
+- Compilación Vite y publicación .NET 7 correctas, con advertencias. Pasaron verificación inicial del paquete, integridad del ZIP final, destino, inclusión de token de consulta y análisis SQL Server 2008 de los seis scripts. No se comprobó el token contra el proveedor, ni se probó o desplegó el paquete en la sede. El PDF/XML de guías es preliminar.
+- El ZIP contiene tokens en el frontend, por lo que debe compartirse con personal autorizado. No contiene appsettings de API. Conservar los de la sede, medios y claves Data Protection. Respaldar antes de actualizar.
+
+- Actualización posterior: artifacts/deploy-COMAS-20261207-back-front-sql-depositos.zip incorpora el nuevo orden del formulario de Depósitos Centros y reemplaza el ZIP COMAS anterior para esta entrega. SHA-256 8F8D05048F92634CC2A7B745B120FA6E4765269E708D59BB0C0899EA8A9990DD. Se recompiló frontend con el destino y tokens de COMAS, se verificaron el ZIP y los seis SQL. API y SQL son los del paquete anterior. No se desplegó ni se probó contra la base de la sede.
+
+## Builds COMAS e ICA con Depósitos Centros — 2026-12-07
+
+- COMAS: artifacts/deploy-COMAS-20261207-back-front-sql-depositos.zip, SHA-256 8F8D05048F92634CC2A7B745B120FA6E4765269E708D59BB0C0899EA8A9990DD, API 192.168.18.47:8081.
+- ICA: artifacts/deploy-ICA-20261207-back-front-sql-depositos.zip, SHA-256 6F29865CEBBECB26FD37B02C56BC9C809F37BE13A797C387FA80C8B9CCEB770A, API 192.168.1.38:8081.
+- Frontend y backend .NET 7 compilados, con SQL del 03 al 05/12 y reversión modificada el 01/12. Ambos ZIP incluyen seis SQL idénticos a sus fuentes y sql/LEEME.md. No se verificó el estado de ejecución en destino ni se ejecutó SQL.
+- Pasaron integridad ZIP, destinos, tokens, comprobación de ausencia de appsettings de API, verificación XML GRE y fecha de tickets. Sin pruebas contra sedes, proveedor DNI/RUC, correos o impresoras. Los ZIP contienen tokens en frontend y deben compartirse con personal autorizado. Conservar configuración, medios y llaves de cada servidor y respaldar antes de actualizar.

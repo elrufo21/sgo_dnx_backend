@@ -1,0 +1,37 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurar Captura SGO</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/icon-128.png" width="56" height="56" alt="">
+      <div>
+        <h1>Captura SGO</h1>
+        <p>Configura el servidor de tu sede para enviar ventas y resÃºmenes desde OBS.</p>
+      </div>
+    </header>
+    <form id="settings">
+      <label for="origin">DirecciÃ³n de SGO</label>
+      <input id="origin" type="url" required placeholder="http://localhost:5173" aria-describedby="origin-help" spellcheck="false" autocomplete="off">
+      <p id="origin-help">Ingresa la direcciÃ³n de SGO. En tu computadora puedes usar http://localhost:5173. Para otro servidor, utiliza HTTPS e incluye el puerto si corresponde.</p>
+      <section aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Datos que se envÃ­an</h2>
+        <p>Al pulsar Enviar en OBS, Captura SGO copia los datos visibles del miembro, incluidos el correo y los datos fiscales cuando aparecen, junto con la fecha, la transacciÃ³n, los productos y los importes. La captura pasa al formulario del servidor indicado y se conserva temporalmente en la memoria del navegador.</p>
+        <label class="consent"><input id="consent" type="checkbox" required> Autorizo el envÃ­o de estos datos al servidor indicado.</label>
+      </section>
+      <div class="actions">
+        <button id="save" type="submit">Guardar servidor</button>
+        <button id="forget" type="button" hidden>Quitar servidor</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
+
